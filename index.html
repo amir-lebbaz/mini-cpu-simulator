@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini-CPU & RAM Architecture Simulator | Computer Architecture Learning Environment</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+  <!-- Master Application Header -->
+  <header class="app-header">
+    <div class="header-branding">
+      <div class="logo-chip">
+        <svg class="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="4" y="4" width="16" height="16" rx="2" />
+          <rect x="9" y="9" width="6" height="6" />
+          <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="app-title" data-i18n="title">Mini-CPU & RAM Architecture Simulator</h1>
+        <p class="app-subtitle">16-bit Academic Von Neumann Model & Micro-operation Sequencer</p>
+      </div>
+    </div>
+
+    <!-- Stepping & Execution Controls -->
+    <div class="header-controls">
+      <div class="control-btn-group">
+        <button id="btn-micro-step" class="btn btn-primary" title="Execute single micro-operation [Space]">
+          <span class="btn-icon">⏯</span>
+          <span class="btn-label">Micro-Step</span>
+          <kbd class="key-hint">Space</kbd>
+        </button>
+
+        <button id="btn-inst-step" class="btn btn-secondary" title="Execute full instruction until next fetch [I]">
+          <span class="btn-icon">⏭</span>
+          <span class="btn-label">Instruction Step</span>
+          <kbd class="key-hint">I</kbd>
+        </button>
+
+        <button id="btn-run" class="btn btn-success" title="Continuous clock execution [R]">
+          <span class="btn-icon">▶</span>
+          <span class="btn-label">Run</span>
+          <kbd class="key-hint">R</kbd>
+        </button>
+
+        <button id="btn-pause" class="btn btn-warning hidden" title="Pause simulation [Esc]">
+          <span class="btn-icon">⏸</span>
+          <span class="btn-label">Pause</span>
+          <kbd class="key-hint">Esc</kbd>
+        </button>
+
+        <button id="btn-reset" class="btn btn-danger" title="Reset CPU registers to initial state">
+          <span class="btn-icon">↺</span>
+          <span class="btn-label">Reset</span>
+        </button>
+      </div>
+
+      <!-- Clock Speed Slider -->
+      <div class="speed-control-box">
+        <label for="speed-slider" class="speed-title">Clock Rate:</label>
+        <div class="slider-wrapper">
+          <input type="range" id="speed-slider" min="1" max="50" value="5" class="range-slider">
+          <span id="speed-label" class="speed-val">2.0 Hz (500ms)</span>
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div class="aux-toggles">
+        <button id="btn-lang-toggle" class="btn btn-outline" title="Switch English / Français">
+          🌐 FR / EN
+        </button>
+        <button id="btn-sound-toggle" class="btn btn-outline" title="Toggle audio clicks and clock pulses">
+          🔈 Audio OFF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Studio Workspace -->
+  <main class="studio-layout">
+    <!-- LEFT COLUMN: Assembly Code Editor & Program Loader -->
+    <section class="studio-panel panel-left">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="icon">📝</span> Assembly Program & Loader
+        </div>
+        <div class="panel-badges">
+          <span class="badge badge-accent">16-bit ISA</span>
+        </div>
+      </div>
+
+      <div class="program-presets-bar">
+        <label for="preset-select">Preset Program:</label>
+        <select id="preset-select" class="dropdown-select">
+          <option value="0">1. Basic Arithmetic (LOAD, ADD, SUB, STORE)</option>
+          <option value="1">2. Countdown Loop & Branching (JZ, JMP)</option>
+          <option value="2">3. Status Flags Trigger (Carry & Overflow)</option>
+          <option value="3">4. Multiplication via Repeated Addition</option>
+          <option value="4">5. Sum of First N Numbers (1 + 2 + ... + N)</option>
+        </select>
+      </div>
+
+      <!-- Code Editor -->
+      <div class="editor-wrapper">
+        <div class="editor-header-bar">
+          <span class="editor-filename">program.asm</span>
+          <span class="editor-instructions">Directives: ORG, DATA, labels (:)</span>
+        </div>
+        <textarea id="editor-source" class="code-editor" spellcheck="false"></textarea>
+        <div id="editor-errors" class="editor-errors-banner hidden"></div>
+      </div>
+
+      <div class="editor-action-bar">
+        <button id="btn-assemble" class="btn btn-accent">
+          ⚡ Assemble & Load to RAM
+        </button>
+        <button id="btn-disassemble" class="btn btn-outline-sm">
+          🔍 Disassemble RAM
+        </button>
+      </div>
+
+      <!-- Quick ISA Reference Card -->
+      <div class="isa-reference-card">
+        <div class="isa-title">Mini-CPU Instruction Set (16-bit)</div>
+        <div class="isa-grid">
+          <div class="isa-item"><code>0h: HALT</code><span>Stop CPU</span></div>
+          <div class="isa-item"><code>1h: LOAD ad</code><span>AC ← M[ad]</span></div>
+          <div class="isa-item"><code>2h: ADD ad</code><span>AC ← AC + M[ad]</span></div>
+          <div class="isa-item"><code>3h: STORE ad</code><span>M[ad] ← AC</span></div>
+          <div class="isa-item"><code>4h: SUB ad</code><span>AC ← AC - M[ad]</span></div>
+          <div class="isa-item"><code>5h: JMP ad</code><span>PC ← ad</span></div>
+          <div class="isa-item"><code>6h: JZ ad</code><span>if (Z==1) PC ← ad</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER COLUMN: Visual CPU Architecture & Animated Buses -->
+    <section class="studio-panel panel-center">
+      <!-- Status Ribbon -->
+      <div class="architecture-status-ribbon">
+        <div class="status-left">
+          <span id="cpu-status-pill" class="status-pill status-ready">READY</span>
+          <span id="current-phase-badge" class="phase-badge phase-fetch">FETCH</span>
+          <span id="cycle-count-badge" class="metric-badge">Cycle: 0</span>
+          <span id="inst-count-badge" class="metric-badge">Inst: 0</span>
+        </div>
+        <div class="status-right">
+          <div class="bus-legend">
+            <span class="legend-item"><span class="legend-dot dot-address"></span> Address Bus (12-bit)</span>
+            <span class="legend-item"><span class="legend-dot dot-data"></span> Data Bus (16-bit)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Architecture Canvas & Component Board -->
+      <div class="architecture-stage">
+        <!-- Background Canvas for Animated Buses -->
+        <canvas id="bus-canvas" class="bus-overlay-canvas"></canvas>
+
+        <div class="cpu-boundary-box">
+          <div class="box-tag">CENTRAL PROCESSING UNIT (CPU)</div>
+
+          <!-- TOP ROW: Control Unit -->
+          <div class="unit-card unit-control">
+            <div class="unit-title">
+              <span>CONTROL UNIT / UNITÉ DE CONTRÔLE</span>
+              <span class="unit-desc">Instruction sequencing & decoding</span>
+            </div>
+
+            <div class="control-elements-grid">
+              <!-- PC Register -->
+              <div class="register-card" id="node-pc" title="Program Counter: Holds next instruction address">
+                <div class="reg-label">PC [12-bit]</div>
+                <div class="reg-value-hex" id="reg-pc-hex">000h</div>
+                <div class="reg-sub-value" id="reg-pc-dec">Dec: 0</div>
+              </div>
+
+              <!-- RI Register -->
+              <div class="register-card reg-ri-card" id="node-ri" title="Instruction Register: Holds current instruction word">
+                <div class="reg-label">RI / IR [16-bit]</div>
+                <div class="reg-value-hex" id="reg-ri-hex">0000h</div>
+                <div class="ri-parts-badges">
+                  <span class="opcode-badge" id="reg-ri-opcode">COP: 0h</span>
+                  <span class="addr-badge" id="reg-ri-addr">AD: 000h</span>
+                </div>
+                <div class="reg-mnemonic-badge" id="reg-ri-mnemonic">HALT</div>
+              </div>
+
+              <!-- Instruction Decoder -->
+              <div class="decoder-card" id="node-decoder" title="Instruction Decoder: Decodes bits [15:12] to activate control lines">
+                <div class="decoder-label">Instruction Decoder [4-to-16]</div>
+                <div class="decoder-lines-grid">
+                  <span class="decoder-line" data-opcode="0">0: HALT</span>
+                  <span class="decoder-line" data-opcode="1">1: LOAD</span>
+                  <span class="decoder-line" data-opcode="2">2: ADD</span>
+                  <span class="decoder-line" data-opcode="3">3: STORE</span>
+                  <span class="decoder-line" data-opcode="4">4: SUB</span>
+                  <span class="decoder-line" data-opcode="5">5: JMP</span>
+                  <span class="decoder-line" data-opcode="6">6: JZ</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sequencer & T-States Stepper -->
+            <div class="sequencer-strip" id="node-sequencer">
+              <div class="seq-header">
+                <span class="seq-title">Sequencer (T-States) / Séquenceur de micro-opérations:</span>
+                <span class="active-rtl-display" id="current-rtl-text">CPU Ready</span>
+              </div>
+              <div class="t-states-list">
+                <div class="t-state-pill active" data-t="0">
+                  <span class="t-name">T0</span>
+                  <span class="t-op">RA ← PC</span>
+                </div>
+                <div class="t-state-pill" data-t="1">
+                  <span class="t-name">T1</span>
+                  <span class="t-op">RI ← M[RA]</span>
+                </div>
+                <div class="t-state-pill" data-t="2">
+                  <span class="t-name">T2</span>
+                  <span class="t-op">PC ← PC + 1</span>
+                </div>
+                <div class="t-state-pill" data-t="3">
+                  <span class="t-name">T3</span>
+                  <span class="t-op">DECODE</span>
+                </div>
+                <div class="t-state-pill" data-t="4">
+                  <span class="t-name">T4</span>
+                  <span class="t-op">EXEC 1</span>
+                </div>
+                <div class="t-state-pill" data-t="5">
+                  <span class="t-name">T5</span>
+                  <span class="t-op">EXEC 2</span>
+                </div>
+                <div class="t-state-pill" data-t="6">
+                  <span class="t-name">T6</span>
+                  <span class="t-op">EXEC 3</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MIDDLE ROW: Interface Registers (RA / MAR & DR / MBR) -->
+          <div class="interface-registers-row">
+            <div class="register-card" id="node-ra" title="Memory Address Register: Transmits address over Address Bus">
+              <div class="reg-label">RA / MAR [12-bit]</div>
+              <div class="reg-value-hex text-blue" id="reg-ra-hex">000h</div>
+              <div class="reg-sub-value">Address Latch</div>
+            </div>
+
+            <div class="bus-direction-indicator">
+              <span class="bus-tag bus-tag-addr">Address Bus ➔</span>
+              <span class="bus-tag bus-tag-data">⮂ Data Bus</span>
+            </div>
+
+            <div class="register-card" id="node-dr" title="Data Register: Buffers data words transferred to/from RAM">
+              <div class="reg-label">DR / MBR [16-bit]</div>
+              <div class="reg-value-hex text-red" id="reg-dr-hex">0000h</div>
+              <div class="reg-sub-value">Data Buffer</div>
+            </div>
+          </div>
+
+          <!-- BOTTOM ROW: Processing Unit (AC, ALU, Flags) -->
+          <div class="unit-card unit-processing">
+            <div class="unit-title">
+              <span>PROCESSING UNIT / UNITÉ DE TRAITEMENT</span>
+              <span class="unit-desc">Arithmetic, logic & accumulator</span>
+            </div>
+
+            <div class="processing-elements-grid">
+              <!-- Accumulator AC -->
+              <div class="register-card reg-ac-card" id="node-ac" title="Accumulator Register: Main calculation working register">
+                <div class="reg-label">AC / ACC [16-bit]</div>
+                <div class="reg-value-hex" id="reg-ac-hex">0000h</div>
+                <div class="reg-sub-value" id="reg-ac-dec">Signed: 0 | Uns: 0</div>
+                <div class="reg-bin-code" id="reg-ac-bin">0000 0000 0000 0000</div>
+              </div>
+
+              <!-- ALU Visual Block -->
+              <div class="alu-card" id="node-alu" title="Arithmetic Logic Unit: Computes ADD, SUB, and Flag conditions">
+                <div class="alu-label">ALU / UAL [16-bit]</div>
+                <div class="alu-trapezoid">
+                  <div class="alu-port port-a">In A (AC)</div>
+                  <div class="alu-core-badge">ADD / SUB</div>
+                  <div class="alu-port port-b">In B (DR)</div>
+                </div>
+                <div class="alu-out-port">Result ➔ AC</div>
+              </div>
+
+              <!-- Status Flags Register -->
+              <div class="flags-card" id="node-flags" title="Condition Code Register (CCR): Status flags evaluated by ALU">
+                <div class="flags-header">Status Flags [CCR]</div>
+                <div class="flags-led-row">
+                  <div class="flag-led-item" id="flag-z-wrapper">
+                    <span class="led-light" id="flag-z-led"></span>
+                    <span class="led-name">Z</span>
+                    <span class="led-role">Zero</span>
+                  </div>
+                  <div class="flag-led-item" id="flag-c-wrapper">
+                    <span class="led-light" id="flag-c-led"></span>
+                    <span class="led-name">C</span>
+                    <span class="led-role">Carry</span>
+                  </div>
+                  <div class="flag-led-item" id="flag-s-wrapper">
+                    <span class="led-light" id="flag-s-led"></span>
+                    <span class="led-name">S</span>
+                    <span class="led-role">Sign</span>
+                  </div>
+                  <div class="flag-led-item" id="flag-o-wrapper">
+                    <span class="led-light" id="flag-o-led"></span>
+                    <span class="led-name">O</span>
+                    <span class="led-role">Overflow</span>
+                  </div>
+                </div>
+                <div class="flags-status-explainer" id="flags-reason-text">
+                  All condition flags clear
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Connection node to RAM -->
+        <div id="node-ram-interface" class="ram-bus-interface-anchor"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Main Memory (RAM) Matrix Explorer -->
+    <section class="studio-panel panel-right">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span class="icon">💾</span> Main Memory (RAM)
+        </div>
+        <div class="panel-badges">
+          <span class="badge badge-blue">4K × 16-bit Words</span>
+        </div>
+      </div>
+
+      <!-- Memory Controls -->
+      <div class="ram-controls-bar">
+        <div class="ram-jump-group">
+          <span class="group-label">Quick Jump:</span>
+          <button id="btn-jump-pc" class="btn-chip" title="Jump to address currently pointed by PC">PC</button>
+          <button id="btn-jump-ra" class="btn-chip" title="Jump to address targeted by RA">RA</button>
+          <button id="btn-jump-064" class="btn-chip" title="Jump to Data Area at 064h">064h</button>
+        </div>
+
+        <div class="ram-pagination-group">
+          <button id="btn-mem-prev" class="btn-chip-nav">◀</button>
+          <input type="text" id="mem-page-start" value="000h" class="mem-jump-input" title="Enter Hex address">
+          <button id="btn-mem-next" class="btn-chip-nav">▶</button>
+        </div>
+
+        <button id="btn-clear-mem" class="btn-chip-danger" title="Clear all RAM cells">Clear</button>
+      </div>
+
+      <!-- Memory Table Body -->
+      <div class="memory-grid-container">
+        <div class="memory-grid-header">
+          <span class="mem-col-hdr">Addr</span>
+          <span class="mem-col-hdr">+0</span>
+          <span class="mem-col-hdr">+1</span>
+          <span class="mem-col-hdr">+2</span>
+          <span class="mem-col-hdr">+3</span>
+          <span class="mem-col-hdr">+4</span>
+          <span class="mem-col-hdr">+5</span>
+          <span class="mem-col-hdr">+6</span>
+          <span class="mem-col-hdr">+7</span>
+        </div>
+        <div id="memory-grid-body" class="memory-grid-scroll">
+          <!-- Populated by JavaScript -->
+        </div>
+      </div>
+
+      <div class="ram-footer-legend">
+        <div class="legend-pill"><span class="box-marker marker-pc"></span> PC (Next Fetch)</div>
+        <div class="legend-pill"><span class="box-marker marker-ra"></span> RA (MAR Target)</div>
+        <div class="legend-pill"><span class="box-marker marker-read"></span> Read Pulse</div>
+        <div class="legend-pill"><span class="box-marker marker-write"></span> Write Pulse</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM DRAWER: Auxiliary Educational Panels & Live Trace -->
+  <section class="educational-drawer">
+    <div class="drawer-tabs-header">
+      <button class="drawer-tab-btn active" data-tab="trace">
+        <span class="tab-icon">📋</span> Live Execution Trace Table
+      </button>
+      <button class="drawer-tab-btn" data-tab="addressing">
+        <span class="tab-icon">🧭</span> Addressing Modes Masterclass
+      </button>
+      <button class="drawer-tab-btn" data-tab="calculator">
+        <span class="tab-icon">🧮</span> ALU Status Flags Live Calculator
+      </button>
+      <button class="drawer-tab-btn" data-tab="guide">
+        <span class="tab-icon">📖</span> Architecture & Instruction Reference
+      </button>
+    </div>
+
+    <div class="drawer-content-body">
+      <!-- PANE 1: Execution Trace Table -->
+      <div class="drawer-pane active" id="pane-trace">
+        <div class="trace-toolbar">
+          <span class="trace-title">Dynamic Execution History (PC, RI, AC, Flags, Memory):</span>
+          <div class="trace-actions">
+            <button id="btn-export-trace" class="btn btn-outline-sm">📥 Export CSV</button>
+            <button id="btn-clear-trace" class="btn btn-outline-sm">🗑 Clear Trace</button>
+          </div>
+        </div>
+        <div class="trace-table-wrapper">
+          <table class="trace-table">
+            <thead>
+              <tr>
+                <th>Step #</th>
+                <th>PC</th>
+                <th>RI (IR)</th>
+                <th>Action / Micro-Op</th>
+                <th>AC (Hex / Dec)</th>
+                <th>Status Flags</th>
+                <th>Notes / Explanations</th>
+              </tr>
+            </thead>
+            <tbody id="trace-table-body">
+              <tr><td colspan="7" class="empty-trace">No instructions executed yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PANE 2: Addressing Modes Interactive Panel -->
+      <div class="drawer-pane" id="pane-addressing">
+        <div id="panel-addressing-modes">
+          <!-- Populated by learning-panel.js -->
+        </div>
+      </div>
+
+      <!-- PANE 3: ALU Status Flags Interactive Calculator -->
+      <div class="drawer-pane" id="pane-calculator">
+        <div id="panel-flags-calculator">
+          <!-- Populated by learning-panel.js -->
+        </div>
+      </div>
+
+      <!-- PANE 4: Architectural Reference & Academic Guide -->
+      <div class="drawer-pane" id="pane-guide">
+        <div class="guide-content-grid">
+          <div class="guide-card">
+            <h4>🔄 The Von Neumann Instruction Cycle</h4>
+            <p>Every instruction is executed through synchronized micro-operations across three primary phases:</p>
+            <ol class="guide-steps-list">
+              <li><strong>Fetch Phase (Recherche):</strong>
+                <ul>
+                  <li><code>T0: RA ← PC</code> (Address of instruction placed on Address Bus).</li>
+                  <li><code>T1: DR ← M[RA], RI ← DR</code> (Instruction word fetched over Data Bus into RI).</li>
+                  <li><code>T2: PC ← PC + 1</code> (PC incremented for sequential flow).</li>
+                </ul>
+              </li>
+              <li><strong>Decode Phase (Décodage):</strong>
+                <ul>
+                  <li><code>T3: Decoder decodes RI[15:12]</code> to activate control lines; target address operand extracted from <code>RI[11:0]</code>.</li>
+                </ul>
+              </li>
+              <li><strong>Execute Phase (Exécution):</strong>
+                <ul>
+                  <li><code>T4..T6:</code> Specific micro-operations for the instruction: Memory access, ALU addition/subtraction, accumulator update, or branch target loaded into PC.</li>
+                </ul>
+              </li>
+            </ol>
+          </div>
+
+          <div class="guide-card">
+            <h4>⚙️ Micro-Operation Timing by Instruction</h4>
+            <div class="timing-table-wrapper">
+              <table class="guide-table">
+                <thead>
+                  <tr><th>Instruction</th><th>T4</th><th>T5</th><th>T6</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>HALT</code></td><td>CPU Clock Halts</td><td>---</td><td>---</td></tr>
+                  <tr><td><code>LOAD ad</code></td><td>RA ← ad</td><td>DR ← M[RA]</td><td>AC ← DR</td></tr>
+                  <tr><td><code>ADD ad</code></td><td>RA ← ad</td><td>DR ← M[RA]</td><td>AC ← AC + DR (Flags Z,C,S,O)</td></tr>
+                  <tr><td><code>STORE ad</code></td><td>RA ← ad</td><td>DR ← AC</td><td>M[RA] ← DR</td></tr>
+                  <tr><td><code>SUB ad</code></td><td>RA ← ad</td><td>DR ← M[RA]</td><td>AC ← AC - DR (Flags Z,C,S,O)</td></tr>
+                  <tr><td><code>JMP ad</code></td><td>PC ← ad</td><td>---</td><td>---</td></tr>
+                  <tr><td><code>JZ ad</code></td><td>if (Z==1) PC ← ad</td><td>---</td><td>---</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dynamic Hover Tooltip Element -->
+  <div id="dynamic-tooltip" class="interactive-tooltip hidden">
+    <div class="tooltip-header" id="tooltip-title">Component</div>
+    <div class="tooltip-meta" id="tooltip-meta">16-bit Register</div>
+    <div class="tooltip-value" id="tooltip-val">Value: 0000h</div>
+    <div class="tooltip-action" id="tooltip-act">Current Micro-Op Action: Idle</div>
+  </div>
+
+  <!-- Component Inspector Modal Dialog -->
+  <div id="inspector-modal" class="modal-backdrop hidden">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-comp-title" class="modal-title">Register Inspector</h3>
+        <button id="modal-btn-close" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-comp-body">
+        <!-- Dynamically populated -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Load Modules -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
